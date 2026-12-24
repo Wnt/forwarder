@@ -145,6 +145,22 @@ func TestEndToEnd(t *testing.T) {
 		}
 	})
 
+	t.Run("upgrade the app declines stays HTTP", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "http://"+pubHost+"/hello", nil)
+		req.Header.Set("Connection", "Upgrade")
+		req.Header.Set("Upgrade", "websocket")
+		client := clientVia(ingressAddr)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("request: %v", err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != 200 || !strings.HasPrefix(string(body), "hello via https") {
+			t.Fatalf("status %d body %q err %v", resp.StatusCode, body, err)
+		}
+	})
+
 	t.Run("websocket large binary frame", func(t *testing.T) {
 		c, _, err := websocket.Dial(ctx, "ws://"+pubHost+"/ws", &websocket.DialOptions{HTTPClient: clientVia(ingressAddr)})
 		if err != nil {

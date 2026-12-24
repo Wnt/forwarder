@@ -209,11 +209,7 @@ func (s *Server) handlePublic(w http.ResponseWriter, r *http.Request) {
 	setForwardingHeaders(r)
 
 	if isWebSocketUpgrade(r) {
-		if host == nil {
-			proxyWSRaw(w, r, st)
-		} else {
-			proxyWS(w, r, st, fail, ready)
-		}
+		proxyWS(w, r, st, fail, ready)
 		return
 	}
 	proxyHTTP(w, r, st, fail, ready)
@@ -299,24 +295,6 @@ func proxyWS(w http.ResponseWriter, r *http.Request, st *yamux.Stream, fail func
 	// bufrw.Reader for the client->agent direction: Hijack may have buffered
 	// bytes past the request that a raw client.Read would miss.
 	pipeReaders(st, client, bufrw.Reader, br)
-}
-
-// Unconfigured guests retain their original raw upgrade relay.
-func proxyWSRaw(w http.ResponseWriter, r *http.Request, st *yamux.Stream) {
-	hj, ok := w.(http.Hijacker)
-	if !ok {
-		http.Error(w, "cannot hijack", http.StatusInternalServerError)
-		return
-	}
-	client, bufrw, err := hj.Hijack()
-	if err != nil {
-		return
-	}
-	defer client.Close()
-	if err := r.Write(st); err != nil {
-		return
-	}
-	pipe(st, client, bufrw.Reader)
 }
 
 // acceptTCP serves one public TCP tunnel listener: every accepted connection is
