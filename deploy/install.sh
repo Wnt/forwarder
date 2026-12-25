@@ -37,7 +37,9 @@ apt-get install -y -qq curl git nftables unzip debian-keyring debian-archive-key
 # toolchain already installed, Go never reaches out to download another one.
 GO_VERSION="$(awk '/^go /{print $2; exit}' "$REPO_DIR/go.mod")"
 [ -n "$GO_VERSION" ] || die "could not read the go directive from go.mod"
-if [ "$(/usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')" != "go${GO_VERSION}" ]; then
+# GOTOOLCHAIN=local here too: inside the checkout, `go version` otherwise answers
+# for the toolchain go.mod asks for, and an old Go would look up to date.
+if [ "$(GOTOOLCHAIN=local /usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')" != "go${GO_VERSION}" ]; then
   say "Go ${GO_VERSION}"
   curl -fsSL -o /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
   rm -rf /usr/local/go
@@ -45,7 +47,7 @@ if [ "$(/usr/local/go/bin/go version 2>/dev/null | awk '{print $3}')" != "go${GO
   rm -f /tmp/go.tgz
 fi
 export PATH="/usr/local/go/bin:$PATH"
-go version
+GOTOOLCHAIN=local go version
 
 # Caddy from the official repo, and kept current: every deploy installs the
 # newest package the repo offers, so the box does not sit on an old TLS stack
