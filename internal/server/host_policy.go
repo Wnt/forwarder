@@ -17,6 +17,7 @@ type HostPolicy struct {
 	MaxConns             int      `json:"max_conns"`
 	HeaderTimeoutSeconds int      `json:"header_timeout_seconds"`
 	AllowedOrigins       []string `json:"allowed_origins"`
+	CachePrefixes        []string `json:"cache_prefixes"` // public files kept on this box (cache.go)
 }
 
 type hostState struct {

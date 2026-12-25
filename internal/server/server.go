@@ -29,6 +29,9 @@ type Config struct {
 	TCPMinPort int
 	TCPMaxPort int
 	TCPBind    string // interface TCP tunnel listeners bind (default 0.0.0.0)
+	CacheDir   string // where public files are kept (cache.go); empty for nowhere
+	CacheBytes int64  // and how much of them
+	CacheMbit  int    // what they may take of the line together; 0 for all of it
 	PublicHost string // optional pretty host for the assigned TCP RemoteAddr label
 }
 
@@ -50,6 +53,7 @@ type Server struct {
 	limiter *authLimiter
 	log     func(string, ...any)
 	hosts   map[string]*hostState
+	cache   *fileCache
 }
 
 // New builds a Server. A nil logf discards logs.
@@ -74,7 +78,14 @@ func New(cfg Config, logf func(string, ...any)) *Server {
 		}
 		hosts[canonHost(host)] = &hostState{policy: policy, sem: make(chan struct{}, policy.MaxConns)}
 	}
-	return &Server{cfg: cfg, reg: newRegistry(), limiter: newAuthLimiter(), log: logf, hosts: hosts}
+	cache, err := newFileCache(cfg.CacheDir, cfg.CacheBytes)
+	if err != nil {
+		logf("file cache off: %v", err)
+	}
+	if cache != nil {
+		cache.pace = &pace{perSecond: float64(cfg.CacheMbit) * 1e6 / 8}
+	}
+	return &Server{cfg: cfg, reg: newRegistry(), limiter: newAuthLimiter(), log: logf, hosts: hosts, cache: cache}
 }
 
 // Handler is the public+control ingress handler Caddy reverse-proxies to.
@@ -98,6 +109,7 @@ func (s *Server) ManagementHandler() http.Handler {
 				Rejected: h.reject.Load(), Errors: h.errors.Load(),
 			}
 		}
+		view.Cache = s.cache.view()
 		_ = json.NewEncoder(w).Encode(view)
 	})
 	return mux

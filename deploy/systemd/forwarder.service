@@ -18,7 +18,11 @@ ExecStart=/usr/local/bin/forwarder-server
 Restart=always
 RestartSec=3
 
-# It binds only 127.0.0.1 and never writes to disk (logs go to journald), so lock
+# Public files of the apps that ask for it (cache_prefixes in hosts.json).
+CacheDirectory=forwarder
+CacheDirectoryMode=0700
+
+# It binds only 127.0.0.1 and writes only to that directory (logs go to journald), so lock
 # it down hard. IPAddress* pins every socket to loopback, so an accidental
 # non-loopback bind is unreachable from off-box.
 #

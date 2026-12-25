@@ -218,6 +218,7 @@ type statusView struct {
 	TCPPorts   []int                    `json:"tcp_ports"`
 	Sessions   []sessionView            `json:"sessions"`
 	HostLimits map[string]hostLimitView `json:"host_limits"`
+	Cache      *cacheView               `json:"cache,omitempty"`
 }
 
 type sessionView struct {

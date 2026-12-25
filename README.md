@@ -131,6 +131,8 @@ Server config (env, all optional except the token — defaults in parentheses):
 | `FORWARDER_CONTROL_PATH` | `/__forwarder/v1/control` | reserved control-WS path |
 | `FORWARDER_MAX_CONNS_PER_TUNNEL` | `256` | per-agent concurrent public connections |
 | `FORWARDER_HOST_POLICIES_FILE` | *(unset)* | optional JSON file of exact-Host capacity, header timeout and gateway-error CORS policies |
+| `FORWARDER_CACHE_MB` | `0` (off) | disk for the public files of hosts with `cache_prefixes`, kept in the unit's `CacheDirectory` |
+| `FORWARDER_CACHE_MBIT` | `0` (no limit) | what all downloads from that cache may take of the line together |
 | `FORWARDER_TCP_PORT_RANGE` | *(unset = off)* | enable raw TCP tunnels on this port range, e.g. `10000-19999` (live on the box; see Raw TCP below) |
 | `FORWARDER_TCP_BIND` | `0.0.0.0` | interface TCP tunnel listeners bind |
 | `FORWARDER_PUBLIC_HOST` | *(unset)* | pretty host shown in a TCP tunnel's assigned address |
@@ -224,6 +226,24 @@ guest, `forwarder-agent` logs the public address each tunnel went live at.
 `/status` also reports each agent's shared active/limit counts and yamux stream
 count (including its control stream). `host_limits` reports configured hosts'
 active, peak, rejected and forwarder-error counts since process startup.
+
+### Public files kept on the box
+
+A host policy with `cache_prefixes` lets the daemon keep that app's files under
+those paths, so a crowd fetches each file through the tunnel once instead of once
+per visitor. The app decides what may be kept: only a whole `200` to a plain `GET`
+without a query, with `Cache-Control: public, max-age=N`, a `Content-Length`, no
+`Set-Cookie`, and no `Vary` other than `Accept-Encoding`. The request that fills the
+cache carries none of the visitor's cookies or credentials. After `max-age` the file
+is checked with `If-None-Match`; if the app is away, the old one is served. Many
+visitors asking for one missing file cause one request.
+
+A file from the cache takes no connection slot. Together they send at most
+`FORWARDER_CACHE_MBIT`, which leaves the rest of the line to live streams.
+To turn it off, set `FORWARDER_CACHE_MB=0` in `deploy/server.env`: that deploy restarts
+only the daemon.
+The cache starts empty at each restart. `cache` in `/status` shows files, bytes,
+hits, misses and how often an old file stood in for an app that was away.
 
 ### Per-host capacity and gateway errors
 

@@ -72,6 +72,9 @@ func main() {
 		AgentToken:        os.Getenv("FORWARDER_AGENT_TOKEN"),
 		MaxConnsPerTunnel: envInt("FORWARDER_MAX_CONNS_PER_TUNNEL", 256),
 		HostPolicies:      policies,
+		CacheDir:          os.Getenv("CACHE_DIRECTORY"), // systemd: CacheDirectory=
+		CacheBytes:        int64(envInt("FORWARDER_CACHE_MB", 0)) << 20,
+		CacheMbit:         envInt("FORWARDER_CACHE_MBIT", 0),
 		TCPMinPort:        tcpMin,
 		TCPMaxPort:        tcpMax,
 		TCPBind:           env("FORWARDER_TCP_BIND", "0.0.0.0"),

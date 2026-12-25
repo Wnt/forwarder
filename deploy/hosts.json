@@ -6,5 +6,13 @@
   },
   "city.lab.madekivi.fi": {
     "max_conns": 1024
+  },
+  "kernelhive.fi": {
+    "max_conns": 1024,
+    "cache_prefixes": ["/hall/", "/assets/", "/posters/"]
+  },
+  "kernelhive.madekivi.fi": {
+    "max_conns": 1024,
+    "cache_prefixes": ["/hall/", "/assets/", "/posters/"]
   }
 }

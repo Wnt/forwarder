@@ -132,6 +132,15 @@ func (s *Server) serveAgent(sess *yamux.Session, peer string) {
 // keepalive pool stays correct), raw-piped for WebSocket upgrades (so the JPEG
 // stream is never buffered or re-framed).
 func (s *Server) handlePublic(w http.ResponseWriter, r *http.Request) {
+	if s.cache != nil {
+		if key := cacheKey(s.hosts[canonHost(r.Host)], r); key != "" && s.cache.serve(w, r, key, s.forward) {
+			return
+		}
+	}
+	s.forward(w, r)
+}
+
+func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	as, tunnelID := s.reg.lookupHost(r.Host)
 	if as == nil {
 		s.publicError(w, r, "no tunnel registered for "+canonHost(r.Host), http.StatusBadGateway)
