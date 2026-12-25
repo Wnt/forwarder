@@ -5,7 +5,7 @@ module github.com/Wnt/forwarder
 // CI and a laptop all build with the same compiler. Deliberately no `toolchain`
 // directive: with vendored deps + GOTOOLCHAIN=local the build stays hermetic and
 // offline, and a version skew fails loudly instead of silently downloading.
-go 1.26.5
+go 1.27.5
 
 require (
 	github.com/coder/websocket v1.8.15

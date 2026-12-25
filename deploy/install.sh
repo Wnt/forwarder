@@ -58,7 +58,7 @@ if [ ! -f /usr/share/keyrings/caddy-stable-archive-keyring.gpg ]; then
     > /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -qq
 fi
-apt-get install -y -qq caddy >/dev/null
+apt-get install -y -qq -o Dpkg::Options::=--force-confold caddy >/dev/null
 caddy version | head -1
 
 say "Environment file"
