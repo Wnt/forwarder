@@ -53,19 +53,20 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	nc := websocket.NetConn(ctx, c, websocket.MessageBinary)
 
-	sess, err := yamux.Server(nc, framing.YamuxConfig(io.Discard))
+	conf := framing.YamuxConfig(io.Discard)
+	sess, err := yamux.Server(nc, conf)
 	if err != nil {
 		c.Close(websocket.StatusInternalError, "yamux")
 		return
 	}
 	defer sess.Close()
-	s.serveAgent(sess, peer)
+	s.serveAgent(sess, conf, peer)
 	c.Close(websocket.StatusNormalClosure, "bye")
 }
 
 // serveAgent runs the control-stream protocol for one connected agent: auth,
 // registration, then a read loop that lasts for the life of the session.
-func (s *Server) serveAgent(sess *yamux.Session, peer string) {
+func (s *Server) serveAgent(sess *yamux.Session, conf *yamux.Config, peer string) {
 	// The agent opens exactly one stream — the control stream — so the server
 	// only ever accepts once. All other streams are server-initiated (data).
 	ctl, err := sess.AcceptStream()
@@ -92,6 +93,10 @@ func (s *Server) serveAgent(sess *yamux.Session, peer string) {
 	var reg framing.RegisterMsg
 	if err := framing.ReadJSONLine(br, &reg); err != nil {
 		return
+	}
+	// Before the first data stream opens, so none reads this while it changes.
+	if s.servesFiles(reg.Tunnels) {
+		conf.MaxStreamWindowSize = fileWindow
 	}
 	assigned, tcpListeners := s.reg.register(as, reg.Tunnels, s.cfg.MaxConnsPerTunnel, s.cfg.tcpPolicy())
 	_ = framing.WriteJSONLine(ctl, framing.RegisteredMsg{Type: framing.TypeRegistered, Tunnels: assigned})
@@ -150,7 +155,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	var release func()
 	var ok bool
 	if host != nil {
-		release, ok = host.acquire(r.Context())
+		release, ok = host.acquire(r.Context(), host.isFile(r))
 	} else {
 		release, ok = as.acquire()
 	}

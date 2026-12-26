@@ -76,7 +76,7 @@ func New(cfg Config, logf func(string, ...any)) *Server {
 		if policy.MaxConns <= 0 {
 			policy.MaxConns = cfg.MaxConnsPerTunnel
 		}
-		hosts[canonHost(host)] = &hostState{policy: policy, sem: make(chan struct{}, policy.MaxConns)}
+		hosts[canonHost(host)] = newHostState(policy)
 	}
 	cache, err := newFileCache(cfg.CacheDir, cfg.CacheBytes)
 	if err != nil {

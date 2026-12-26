@@ -9,12 +9,14 @@
   },
   "kernelhive.fi": {
     "max_conns": 1024,
-    "queue_seconds": 30,
+    "max_file_conns": 256,
+    "queue_seconds": 120,
     "cache_prefixes": ["/hall/", "/assets/", "/posters/"]
   },
   "kernelhive.madekivi.fi": {
     "max_conns": 1024,
-    "queue_seconds": 30,
+    "max_file_conns": 256,
+    "queue_seconds": 120,
     "cache_prefixes": ["/hall/", "/assets/", "/posters/"]
   }
 }

@@ -15,9 +15,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -96,6 +98,14 @@ func main() {
 		Addr:              httpAddr,
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 30 * time.Second,
+		// Caddy is on this box, so a small send buffer costs no speed. Left to itself the
+		// kernel keeps megabytes for each visitor who reads slowly, and a crowd fills the box.
+		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+			if tcp, ok := c.(*net.TCPConn); ok {
+				_ = tcp.SetWriteBuffer(128 << 10)
+			}
+			return ctx
+		},
 	}
 	log.Printf("ingress on http://%s", httpAddr)
 	log.Fatalf("ingress listener: %v", srv.ListenAndServe())

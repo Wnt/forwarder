@@ -268,9 +268,12 @@ removed). Example:
 }
 ```
 
-With `"queue_seconds": 30` a request over `max_conns` waits that long for its turn, instead of a
+With `"queue_seconds": 120` a request over `max_conns` waits that long for its turn, instead of a
 `503` at once: a crowd loading files is served as fast as the line allows. `queued` in
 `/status` counts those that waited.
+`"max_file_conns": 256` lets at most that many of them be downloads under `cache_prefixes`, and
+makes the stream window of that host's agent 256 KB instead of 2 MB: what a visitor has not read
+yet waits in the memory of this 1 GB box, and with the large window 128 visitors filled it.
 
 The timeout bounds stream opening, request upload and response headers, including
 WebSocket handshakes. It clears once headers arrive so streamed bodies and

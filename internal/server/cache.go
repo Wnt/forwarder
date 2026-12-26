@@ -83,12 +83,10 @@ func cacheKey(host *hostState, r *http.Request) string {
 	if r.URL.EscapedPath() != p || path.Clean(p) != p {
 		return ""
 	}
-	for _, prefix := range host.policy.CachePrefixes {
-		if prefix != "" && strings.HasPrefix(p, prefix) {
-			return canonHost(r.Host) + "|" + encodingOf(r) + "|" + p
-		}
+	if !host.isFile(r) {
+		return ""
 	}
-	return ""
+	return canonHost(r.Host) + "|" + encodingOf(r) + "|" + p
 }
 
 // encodingOf is the one thing of a visitor's request that the answer may vary by.

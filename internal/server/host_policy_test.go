@@ -62,7 +62,7 @@ func TestHostCapacityDoesNotChangeOtherGuests(t *testing.T) {
 	defer legacyRelease()
 	h := s.hosts["app.test"]
 	for i := 0; i < 3; i++ {
-		release, ok := h.acquire(context.Background())
+		release, ok := h.acquire(context.Background(), false)
 		if !ok {
 			t.Fatal("scoped capacity shared the legacy limit")
 		}
@@ -90,14 +90,14 @@ func TestHostCapacityDoesNotChangeOtherGuests(t *testing.T) {
 }
 
 func TestHostQueueWaitsForASlot(t *testing.T) {
-	h := &hostState{policy: HostPolicy{QueueSeconds: 30}, sem: make(chan struct{}, 1)}
-	release, ok := h.acquire(context.Background())
+	h := newHostState(HostPolicy{MaxConns: 1, QueueSeconds: 30})
+	release, ok := h.acquire(context.Background(), false)
 	if !ok {
 		t.Fatal("the first got no slot")
 	}
 	got := make(chan bool)
 	go func() {
-		next, ok := h.acquire(context.Background())
+		next, ok := h.acquire(context.Background(), false)
 		next()
 		got <- ok
 	}()
@@ -115,14 +115,41 @@ func TestHostQueueWaitsForASlot(t *testing.T) {
 	}
 
 	// A visitor who leaves the line takes no slot.
-	release, _ = h.acquire(context.Background())
+	release, _ = h.acquire(context.Background(), false)
 	ctx, leave := context.WithCancel(context.Background())
 	leave()
-	if _, ok := h.acquire(ctx); ok || h.reject.Load() != 1 {
+	if _, ok := h.acquire(ctx, false); ok || h.reject.Load() != 1 {
 		t.Fatal("one who left got a slot")
 	}
 	release()
 	if len(h.sem) != 0 {
 		t.Fatal("a slot was lost")
+	}
+}
+
+func TestFilesLeaveSlotsForTheRest(t *testing.T) {
+	h := newHostState(HostPolicy{MaxConns: 3, MaxFileConns: 2, CachePrefixes: []string{"/hall/"}})
+	take := func(path string) (func(), bool) {
+		return h.acquire(context.Background(), h.isFile(httptest.NewRequest("GET", path, nil)))
+	}
+	first, _ := take("/hall/a")
+	second, _ := take("/hall/b")
+	if _, ok := take("/hall/c"); ok {
+		t.Fatal("a third file got in")
+	}
+	page, ok := take("/visit")
+	if !ok {
+		t.Fatal("the files took all slots")
+	}
+	first()
+	if third, ok := take("/hall/c"); !ok {
+		t.Fatal("no slot after one came free")
+	} else {
+		third()
+	}
+	second()
+	page()
+	if len(h.sem) != 0 || len(h.files) != 0 {
+		t.Fatalf("slots lost: %d, %d", len(h.sem), len(h.files))
 	}
 }
