@@ -17,13 +17,14 @@ and a long-lived one converge on the same state.
 | `systemd/forwarder.service` | The server unit — loopback-pinned and hardened. |
 | `env.example` | Template for `/etc/forwarder/forwarder.env` (root, 0600). **No secrets in the repo.** |
 | `site.env` | **Repo-owned deployment config.** Non-secret keys pinned in git; sourced after the box's env file and wins for the keys it sets. Change it with a commit — CI redeploys. |
+| `caddy-limits.sh` | Caddy's idle timeout (10 s) and memory limit. Run by `redeploy.sh` in either kind of deploy; after `install.sh` by hand or from cloud-init, run it once too. |
 | `server.env`, `hosts.json` | Non-secret daemon environment and exact-Host capacity/error policies. The unit reads `server.env` after the private environment file. |
 
 Application-only redeploys restart just `forwarder`. `redeploy.sh` compares the
 old and new commits; changes to infrastructure, dependencies or the toolchain
 still use the full installer. Host-policy updates apply on daemon restart. A
 server-only redeploy preserves all network-service configurations and does not
-restart Caddy, HAProxy or WireGuard. Agents reconnect after the brief restart.
+restart HAProxy or WireGuard, nor Caddy unless `caddy-limits.sh` changed. Agents reconnect after the brief restart.
 
 ## From zero
 

@@ -24,8 +24,10 @@ git --no-pager log --oneline -1
 # Application-only changes need no package, firewall, Caddy, HAProxy or
 # WireGuard changes. Restart just the forwarder; agents reconnect themselves.
 if ! git diff --name-only "$previous" HEAD | grep -qvE \
-  '^(internal/|cmd/|tools/tunnel-load/|README\.md$|deploy/(hosts\.json|server\.env|systemd/forwarder\.service|redeploy(-server)?\.sh|README\.md)$)'; then
+  '^(internal/|cmd/|tools/tunnel-load/|README\.md$|deploy/(hosts\.json|server\.env|systemd/forwarder\.service|redeploy(-server)?\.sh|caddy-limits\.sh|README\.md)$)'; then
   exec "${REPO_DIR}/deploy/redeploy-server.sh"
 fi
 
-exec "${REPO_DIR}/deploy/install.sh"
+# install.sh writes Caddy's config anew, without its limits.
+"${REPO_DIR}/deploy/install.sh"
+exec "${REPO_DIR}/deploy/caddy-limits.sh"
