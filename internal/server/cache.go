@@ -373,6 +373,9 @@ func (a *recorder) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// Flush is there because the proxy flushes after each piece, and stops when it cannot.
+func (a *recorder) Flush() {}
+
 func (a *recorder) close() error {
 	if a.file == nil {
 		return errNotKept
