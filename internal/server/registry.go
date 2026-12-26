@@ -232,6 +232,7 @@ type hostLimitView struct {
 	Active   int   `json:"active"`
 	Limit    int   `json:"limit"`
 	Peak     int64 `json:"peak"`
+	Queued   int64 `json:"queued"`
 	Rejected int64 `json:"rejected"`
 	Errors   int64 `json:"forwarder_errors"`
 }

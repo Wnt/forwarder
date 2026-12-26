@@ -268,6 +268,10 @@ removed). Example:
 }
 ```
 
+With `"queue_seconds": 30` a request over `max_conns` waits that long for its turn, instead of a
+`503` at once: a crowd loading files is served as fast as the line allows. `queued` in
+`/status` counts those that waited.
+
 The timeout bounds stream opening, request upload and response headers, including
 WebSocket handshakes. It clears once headers arrive so streamed bodies and
 WebSockets can stay open. No request/response body size cap is introduced.

@@ -106,7 +106,7 @@ func (s *Server) ManagementHandler() http.Handler {
 		for host, h := range s.hosts {
 			view.HostLimits[host] = hostLimitView{
 				Active: len(h.sem), Limit: cap(h.sem), Peak: h.peak.Load(),
-				Rejected: h.reject.Load(), Errors: h.errors.Load(),
+				Queued: h.queued.Load(), Rejected: h.reject.Load(), Errors: h.errors.Load(),
 			}
 		}
 		view.Cache = s.cache.view()

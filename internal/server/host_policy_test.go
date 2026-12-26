@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Wnt/forwarder/internal/framing"
 )
@@ -60,7 +62,7 @@ func TestHostCapacityDoesNotChangeOtherGuests(t *testing.T) {
 	defer legacyRelease()
 	h := s.hosts["app.test"]
 	for i := 0; i < 3; i++ {
-		release, ok := h.acquire()
+		release, ok := h.acquire(context.Background())
 		if !ok {
 			t.Fatal("scoped capacity shared the legacy limit")
 		}
@@ -84,5 +86,43 @@ func TestHostCapacityDoesNotChangeOtherGuests(t *testing.T) {
 	v := view.HostLimits["app.test"]
 	if v.Active != 3 || v.Limit != 3 || v.Peak != 3 || v.Rejected != 1 || v.Errors != 1 {
 		t.Fatalf("metrics = %+v", v)
+	}
+}
+
+func TestHostQueueWaitsForASlot(t *testing.T) {
+	h := &hostState{policy: HostPolicy{QueueSeconds: 30}, sem: make(chan struct{}, 1)}
+	release, ok := h.acquire(context.Background())
+	if !ok {
+		t.Fatal("the first got no slot")
+	}
+	got := make(chan bool)
+	go func() {
+		next, ok := h.acquire(context.Background())
+		next()
+		got <- ok
+	}()
+	for h.queued.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case <-got:
+		t.Fatal("did not wait")
+	case <-time.After(20 * time.Millisecond):
+	}
+	release()
+	if !<-got || h.reject.Load() != 0 || len(h.sem) != 0 {
+		t.Fatalf("after a slot came free: rejected %d, in use %d", h.reject.Load(), len(h.sem))
+	}
+
+	// A visitor who leaves the line takes no slot.
+	release, _ = h.acquire(context.Background())
+	ctx, leave := context.WithCancel(context.Background())
+	leave()
+	if _, ok := h.acquire(ctx); ok || h.reject.Load() != 1 {
+		t.Fatal("one who left got a slot")
+	}
+	release()
+	if len(h.sem) != 0 {
+		t.Fatal("a slot was lost")
 	}
 }

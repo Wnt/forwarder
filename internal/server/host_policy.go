@@ -15,6 +15,7 @@ import (
 // agent is disconnected. Unconfigured hosts retain the shared agent limit.
 type HostPolicy struct {
 	MaxConns             int      `json:"max_conns"`
+	QueueSeconds         int      `json:"queue_seconds"` // how long a request waits for one of MaxConns; 0 for not at all
 	HeaderTimeoutSeconds int      `json:"header_timeout_seconds"`
 	AllowedOrigins       []string `json:"allowed_origins"`
 	CachePrefixes        []string `json:"cache_prefixes"` // public files kept on this box (cache.go)
@@ -25,23 +26,43 @@ type hostState struct {
 	sem    chan struct{}
 	peak   atomic.Int64
 	reject atomic.Int64
+	queued atomic.Int64
 	errors atomic.Int64
 }
 
-func (h *hostState) acquire() (func(), bool) {
+// acquire takes a connection slot. When all are taken it waits in line for QueueSeconds, or until ctx ends.
+func (h *hostState) acquire(ctx context.Context) (func(), bool) {
 	select {
 	case h.sem <- struct{}{}:
-		n := int64(len(h.sem))
-		for peak := h.peak.Load(); n > peak; peak = h.peak.Load() {
-			if h.peak.CompareAndSwap(peak, n) {
-				break
-			}
-		}
-		return func() { <-h.sem }, true
 	default:
-		h.reject.Add(1)
-		return func() {}, false
+		if !h.wait(ctx) {
+			h.reject.Add(1)
+			return func() {}, false
+		}
 	}
+	n := int64(len(h.sem))
+	for peak := h.peak.Load(); n > peak; peak = h.peak.Load() {
+		if h.peak.CompareAndSwap(peak, n) {
+			break
+		}
+	}
+	return func() { <-h.sem }, true
+}
+
+func (h *hostState) wait(ctx context.Context) bool {
+	if h.policy.QueueSeconds <= 0 {
+		return false
+	}
+	h.queued.Add(1)
+	late := time.NewTimer(time.Duration(h.policy.QueueSeconds) * time.Second)
+	defer late.Stop()
+	select {
+	case h.sem <- struct{}{}:
+		return true
+	case <-late.C:
+	case <-ctx.Done():
+	}
+	return false
 }
 
 func (s *Server) publicError(w http.ResponseWriter, r *http.Request, message string, code int) {

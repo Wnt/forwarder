@@ -150,7 +150,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	var release func()
 	var ok bool
 	if host != nil {
-		release, ok = host.acquire()
+		release, ok = host.acquire(r.Context())
 	} else {
 		release, ok = as.acquire()
 	}
