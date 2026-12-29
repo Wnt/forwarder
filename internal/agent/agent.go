@@ -125,12 +125,38 @@ func connectAndServe(ctx context.Context, cfg Config) error {
 	if err := framing.ReadJSONLine(br, &regd); err != nil {
 		return fmt.Errorf("read registered: %w", err)
 	}
+	rejected := map[string]bool{}
 	for _, t := range regd.Tunnels {
 		if t.Error != "" {
 			cfg.logf("tunnel %q REJECTED: %s", t.ID, t.Error)
+			rejected[t.ID] = true
 		} else {
 			cfg.logf("tunnel %q live at https://%s", t.ID, strings.TrimSuffix(t.RemoteAddr, ":443"))
 		}
+	}
+	// The server decides on a tunnel only at registration, and the usual reason for
+	// a rejection passes by itself: after a stall it may still hold this agent's
+	// previous session when the new one registers. So a rejected tunnel is asked for
+	// again, by the backoff of Run: all of them by connecting anew, some of them
+	// over a connection of their own, which leaves the working ones alone.
+	if len(rejected) > 0 {
+		again := cfg
+		again.Tunnels = nil
+		for _, t := range cfg.Tunnels {
+			if rejected[t.ID] {
+				again.Tunnels = append(again.Tunnels, t)
+			}
+		}
+		if len(again.Tunnels) == len(cfg.Tunnels) {
+			return fmt.Errorf("every tunnel was rejected")
+		}
+		go func() {
+			select {
+			case <-time.After(time.Second):
+				Run(connCtx, again)
+			case <-connCtx.Done():
+			}
+		}()
 	}
 
 	// Drain the control stream so a server heartbeat or close is observed; its

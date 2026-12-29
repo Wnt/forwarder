@@ -186,7 +186,8 @@ Behavior: dials **out** only (NAT-friendly); after auth it registers the tunnels
 and logs the public address of each; forwards every pushed connection to
 `127.0.0.1:localport`; auto-reconnects (exp backoff, 60 s cap, jitter); shuts down
 on `SIGINT`/`SIGTERM`. It exits non-zero only on bad flags — a rejected tunnel is
-reported per-tunnel in the logs, not fatal. Server-side knobs (the box) are the
+reported per-tunnel in the logs and asked for again by the same backoff, while the
+tunnels that were accepted keep running. Server-side knobs (the box) are the
 `FORWARDER_*` env table above; the on-the-wire control protocol is defined in
 [`internal/framing/framing.go`](internal/framing/framing.go).
 
