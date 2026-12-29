@@ -18,6 +18,7 @@ and a long-lived one converge on the same state.
 | `env.example` | Template for `/etc/forwarder/forwarder.env` (root, 0600). **No secrets in the repo.** |
 | `site.env` | **Repo-owned deployment config.** Non-secret keys pinned in git; sourced after the box's env file and wins for the keys it sets. Change it with a commit — CI redeploys. |
 | `caddy-limits.sh` | Caddy's idle timeout (10 s) and memory limit. Run by `redeploy.sh` in either kind of deploy; after `install.sh` by hand or from cloud-init, run it once too. |
+| `weekly-updates.sh`, `apt-weekly-updates.conf`, `systemd/weekly-updates.*` | The maintenance window: see [below](#weekly-updates). |
 | `server.env`, `hosts.json` | Non-secret daemon environment and exact-Host capacity/error policies. The unit reads `server.env` after the private environment file. |
 
 Application-only redeploys restart just `forwarder`. `redeploy.sh` compares the
@@ -74,6 +75,22 @@ command="/opt/forwarder/deploy/redeploy.sh",no-agent-forwarding,no-port-forwardi
 `install.sh` health-gates at the end, so a deploy that leaves the forwarder
 unhealthy exits non-zero and fails the CI job rather than quietly breaking the
 box.
+
+## Weekly updates
+
+`weekly-updates.timer` installs Debian's updates, kernel included, on Mondays at
+05:00 Helsinki time, and reboots the box if a package asks for it or a running
+program still uses a replaced library. A reboot takes about 20 seconds and the
+agents reconnect by themselves. `install.sh` turns Debian's daily apt timers off,
+so nothing is installed or restarted at other times. Only packages of the
+installed Debian release are taken; Caddy and Go move with a deploy.
+
+```bash
+systemctl list-timers weekly-updates.timer   # the next window
+weekly-updates --dry-run                     # what it would install
+journalctl -u weekly-updates                 # what it did
+systemctl disable --now weekly-updates.timer # off, until the next install.sh
+```
 
 ## Adding the forwarder to a box that already runs Caddy
 

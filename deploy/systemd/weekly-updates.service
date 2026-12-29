@@ -1,0 +1,9 @@
+[Unit]
+Description=Install Debian updates and reboot if needed
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/weekly-updates
+TimeoutStartSec=45min

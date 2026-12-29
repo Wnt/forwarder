@@ -1,0 +1,11 @@
+[Unit]
+Description=Maintenance window, Mondays at 05:00 Helsinki time
+
+[Timer]
+OnCalendar=Mon *-*-* 05:00:00 Europe/Helsinki
+AccuracySec=1s
+# A missed window waits for the next one instead of running in the daytime.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

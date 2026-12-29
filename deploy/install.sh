@@ -329,6 +329,16 @@ nft -c -f /etc/nftables.conf || die "nftables ruleset rejected — not applying"
 systemctl enable --now nftables >/dev/null 2>&1 || true
 nft -f /etc/nftables.conf
 
+say "Weekly updates"
+apt-get install -y -qq unattended-upgrades systemd-timesyncd >/dev/null
+install -m 755 "$REPO_DIR/deploy/weekly-updates.sh" /usr/local/sbin/weekly-updates
+install -m 644 "$REPO_DIR/deploy/apt-weekly-updates.conf" /etc/apt/apt.conf.d/90weekly-updates
+install -m 644 "$REPO_DIR/deploy/systemd/weekly-updates.service" \
+  "$REPO_DIR/deploy/systemd/weekly-updates.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl disable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+systemctl enable --now weekly-updates.timer
+
 say "Restart"
 systemctl daemon-reload
 systemctl enable forwarder >/dev/null 2>&1 || true
